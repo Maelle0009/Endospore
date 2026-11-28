@@ -1,10 +1,15 @@
 ---
 title: "endospore_article"
-output: html_document
+output: git_document
 date: "2026-11-18"
 ---
 
 ```{r}
+install.packages("igraph", type = "source")
+BiocManager::install("phyloseq", update = FALSE)
+library(phyloseq); packageVersion("phyloseq")
+library(Biostrings); packageVersion("Biostrings")
+library(ggplot2); packageVersion("ggplot2")
 ```
 
 

@@ -1,8 +1,12 @@
 ---
 title: "Endospore_article"
-output: html_document
+output: github_document
 date: "2026-11-18"
 ---
+
+### DADA2 Pipeline sur : "Metabolic responses of thermophilic endospores to sudden heat-induced perturbation in marine sediment samples"
+
+## Préparation du DADA2
 
 ```{r}
 library(dada2)
@@ -11,6 +15,9 @@ head (ech)
 path <- "/home/rstudio/tutoriel_dada2/Endospore/data_endospore"
 list.files(path)
 ```
+## 1 - Profils de qualité
+
+# Profils qualité des reads forward
 
 ```{r}
 fnFs <- sort(list.files(path, pattern="_1.fastq.gz", full.names = TRUE))
@@ -22,9 +29,22 @@ plotQualityProfile (fnFs[1:2])
 
 ```
 
+La ligne verte est la qualité moyenne et les lignes orange sont la médiane (trait plein) et les quartiles (pointillés). La ligne rouge est la proportion de reads qui atteignent ce cycle. « Reads : 27766 » est le nombre de reads utilisés pour le graphique, donc ici tous les reads de l'échantillon.
+
+La qualité est excellente au début : moyenne autour de Q37-38 jusqu'à environ 150 cycles.Les quartiles inférieurs se détachent vers 200-250 cycles. C'est le signe qu'une partie des reads se dégrade avant la moyenne. La ligne rouge est constante (100%), ce qui signifie que tout les reads font 300nt ce qui est attendu par Illumina. 
+
+Couper les forward à 250 est cohérent afin de garder la zone ou la qualité est encore correct. 
+# Profils qualité des reads reverse
+
 ```{r}
 plotQualityProfile(fnRs[1:2])
 ```
+
+Les reverse sont nettement moins bons mais reste normal en Illumina. La moyenne passe sous Q30 dès 160 cycles. Les quartiles inférieurs tombent vers Q10 environ dès 220 cycles la ou la troncature va se faire.
+
+La qualité des reverses chute vite, donc on voudrait les couper plus tôt. Mais il faut que forward et reverse se chevauchent encore pour être fusionnés. C'est pour ça que dans l'article, ils ont coupé a ces endroits afin de garder les nucléotides nécessaire pour le chevauchement.
+
+## 2 - Filtration
 
 ```{r}
 filtFs <- file.path(path, "filtered", paste0(sample.names, "_F_filt.fastq.gz"))
@@ -39,13 +59,19 @@ data.frame(F = basename(fnFs), sizeF = file.size(fnFs),
 
 ```
 
+
 ```{r}
-out <- filterAndTrim(fnFs, filtFs, fnRs, filtRs, truncLen=c(250,220),
+out <- filterAndTrim(fnFs, filtFs, fnRs, filtRs, truncLen=c(250,220), #valeur de l'article
               maxN=0, maxEE=c(2,2), truncQ=2, rm.phix=TRUE,
               compress=TRUE, multithread=FALSE) 
 head(out)
 ```
 
+Par exeple le premier échantillon a 68 % conservé . La plupart des échantillons tourne entre 40 à 70 % de conservation.....
+
+
+
+## 3 - Modèle d'erreur
 
 ```{r}
 errF <- learnErrors(filtFs, multithread=TRUE, nbases = 10000) #On essaye avec ca car beug'
@@ -53,6 +79,14 @@ errR <- learnErrors(filtRs, multithread=TRUE)
 
 plotErrors(errF, nominalQ=TRUE)
 ```
+
+La ligne noire (modèle appris) décroît globalement quand le score Q augmente, de 10⁻¹ vers 10⁻³. Les points observés restent proches de la ligne noire.
+
+La courbe est un peu ondulée : elle remonte légèrement à Q35-40 au lieu de continuer à baisser. Avec peu de données, c'est un signe d'ajustement fragile.
+
+Le modèle est acceptable.
+
+## 4 - Inférence
 
 ```{r}
 dadaFs <- dada(filtFs, err=errF, multithread=TRUE)
@@ -66,10 +100,15 @@ dadaRs <- dada(filtRs, err=errR, multithread=TRUE)
 dadaFs[[1]]
 ```
 
+
+
+## 5 - Fusion
+
 ```{r}
 mergers <- mergePairs(dadaFs, filtFs, dadaRs, filtRs, verbose=TRUE)
 head(mergers[[1]])
 ```
+## 6 - Table de séquences et chimères
 
 ```{r}
 seqtab <- makeSequenceTable(mergers)
@@ -84,7 +123,6 @@ table(nchar(getSequences(seqtab)))
 seqtab <- seqtab[, nchar(colnames(seqtab)) %in% 400:440] #filtrer les longueur abérantes. 
 ```
 
-## 6 - Chimères
 
 ```{r}
 seqtab.nochim <- removeBimeraDenovo(seqtab, method="consensus", multithread=TRUE, verbose=TRUE)
@@ -114,3 +152,52 @@ taxa.print <- taxa # Copie dont on enlève les noms de lignes pour l'affichage
 rownames(taxa.print) <- NULL
 head(taxa.print)
 ```
+
+## 9 - Phyloseq 
+
+```{r}
+library(phyloseq)
+library(Biostrings)
+library(ggplot2)
+theme_set(theme_bw())
+```
+
+```{r}
+# Métadonnées issues de la SraRunTable
+sra <- read.csv("/home/rstudio/tutoriel_dada2/Endospore/SraRunTable(1).csv")
+
+samdf <- data.frame(Run = sra$Run, stringsAsFactors = FALSE)
+samdf$Hours <- as.numeric(gsub("[^0-9]", "", sra$Subsampling_interval))
+samdf$Treatment <- ifelse(sra$amendment == "VFA mix", "VFA",
+                   ifelse(sra$amendment == "Unamended" & samdf$Hours == 0, "Unheated",
+                   ifelse(sra$amendment == "Unamended", "Unamended", NA)))
+
+# On garde seulement les runs de l'article (27)
+samdf <- samdf[!is.na(samdf$Treatment), ]
+samdf$Treatment <- factor(samdf$Treatment, levels = c("Unheated", "Unamended", "VFA"))
+rownames(samdf) <- samdf$Run
+table(samdf$Treatment, samdf$Hours)   # contrôle : 3 Unheated à 0 h, puis 1 par temps
+
+# Même sélection dans la table de séquences et la taxonomie
+seqtab.art <- seqtab.nochim[rownames(samdf), ]
+seqtab.art <- seqtab.art[, colSums(seqtab.art) > 0]   # retire les ASV absents des 27 runs
+taxa.art   <- taxa[colnames(seqtab.art), ]
+samdf      <- samdf[rownames(seqtab.art), ]
+stopifnot(identical(rownames(samdf), rownames(seqtab.art)))
+
+# Objet phyloseq
+ps <- phyloseq(otu_table(seqtab.art, taxa_are_rows = FALSE),
+               sample_data(samdf),
+               tax_table(taxa.art))
+
+dna <- Biostrings::DNAStringSet(taxa_names(ps))
+names(dna) <- taxa_names(ps)
+ps <- merge_phyloseq(ps, dna)
+taxa_names(ps) <- paste0("ASV", seq(ntaxa(ps)))
+ps
+```
+Tableau de contrôle : 3 échantillons Unheated à 0 h, puis 1 Unamended et 1 VFA à chacun des 12 temps (12, 24, 30, 36, 48, 51, 54, 72, 96, 144, 168 et 216 h).
+
+708 ASV, 27 échantillons et 3 variables (Run, Hours, Treatment). Les 27 échantillons, la taxonomie à 6 rangs et les séquences de référence sont cohérents entre eux.
+
+
