@@ -100,7 +100,7 @@ dadaRs <- dada(filtRs, err=errR, multithread=TRUE)
 dadaFs[[1]]
 ```
 
-
+M
 
 ## 5 - Fusion
 
