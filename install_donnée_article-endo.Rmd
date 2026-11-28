@@ -8,3 +8,6 @@ sed -i 's|ftp://|https://|g; s|wget -nc|wget -c --tries=10 --retry-connrefused -
 ```
 
 #### ls |wc -l : permet de voir combien de fichier il y a (je suis censé en avoir 88 + 1 avec le dossier ENA)
+
+
+
