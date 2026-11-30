@@ -67,9 +67,7 @@ out <- filterAndTrim(fnFs, filtFs, fnRs, filtRs, truncLen=c(250,220), #valeur de
 head(out)
 ```
 
-Par exeple le premier échantillon a 68 % conservé . La plupart des échantillons tourne entre 40 à 70 % de conservation.....
-
-
+Par exeple le premier échantillon a 68 % conservé. La plupart des échantillons tourne entre 40 à 70 % de conservation.
 
 ## 3 - Modèle d'erreur
 
@@ -100,7 +98,7 @@ dadaRs <- dada(filtRs, err=errR, multithread=TRUE)
 dadaFs[[1]]
 ```
 
-M
+5 598 séquences uniques en 314 variants vrais (ASV) pour SRR19449578 (forward).
 
 ## 5 - Fusion
 
@@ -108,6 +106,8 @@ M
 mergers <- mergePairs(dadaFs, filtFs, dadaRs, filtRs, verbose=TRUE)
 head(mergers[[1]])
 ```
+nmatch est la longueur du recouvrement. Avec 0 nmismatch et nindels, ce qui signifie que les fusions sont propres. 
+
 ## 6 - Table de séquences et chimères
 
 ```{r}
@@ -115,9 +115,13 @@ seqtab <- makeSequenceTable(mergers)
 dim(seqtab)
 ```
 
+44 échantillons et 5 665 ASV avant le retrait des chimères.
+
 ```{r}
 table(nchar(getSequences(seqtab)))
 ```
+
+
 
 ```{r}
 seqtab <- seqtab[, nchar(colnames(seqtab)) %in% 400:440] #filtrer les longueur abérantes. 
@@ -129,9 +133,13 @@ seqtab.nochim <- removeBimeraDenovo(seqtab, method="consensus", multithread=TRUE
 dim(seqtab.nochim)
 ```
 
+5 665 --> 964 ASV : 83 % des variants sont retirés.
+
 ```{r}
 sum(seqtab.nochim)/sum(seqtab)
 ```
+
+Seulement 10 % des reads sont retirés.
 
 ## 7 - Suivi des reads
 
@@ -142,6 +150,9 @@ colnames(track) <- c("input", "filtered", "denoisedF", "denoisedR", "merged", "n
 rownames(track) <- sample.names
 head(track)
 ```
+Une fois filtrée, on perd déjà une bonne partie des reads (27766 --> 18763).
+Concernant le débruitage, presque rien n'est perdu. 
+La fusion : perd un tiers des reads pour tout les échantillons. du probablement au chevauchement entre forward et reverse qui serait trop court. Pour les chimères, retire un part moderé.
 
 
 ## 8 - Taxonomie
@@ -152,6 +163,7 @@ taxa.print <- taxa # Copie dont on enlève les noms de lignes pour l'affichage
 rownames(taxa.print) <- NULL
 head(taxa.print)
 ```
+Les 6 premiers ASV (les plus abondants) sont tous des Bacillota, classe Clostridia. Ils appartiennent à Proteiniboraceae (genre Proteiniborus, 4 ASV), Caminicellaceae (Caminicella) et un genre non assigné (NA).
 
 ## 9 - Phyloseq 
 
@@ -196,8 +208,9 @@ ps <- merge_phyloseq(ps, dna)
 taxa_names(ps) <- paste0("ASV", seq(ntaxa(ps)))
 ps
 ```
-Tableau de contrôle : 3 échantillons Unheated à 0 h, puis 1 Unamended et 1 VFA à chacun des 12 temps (12, 24, 30, 36, 48, 51, 54, 72, 96, 144, 168 et 216 h).
+Tableau de contrôle : 3 échantillons Unheated à 0 h, puis 1 Unamended et 1 VFA à chacun des 12 temps (12-216 h).
 
 708 ASV, 27 échantillons et 3 variables (Run, Hours, Treatment). Les 27 échantillons, la taxonomie à 6 rangs et les séquences de référence sont cohérents entre eux.
+
 
 
