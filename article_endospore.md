@@ -2,7 +2,22 @@ Endospore_article
 ================
 2026-11-18
 
-### DADA2 Pipeline sur : “Metabolic responses of thermophilic endospores to sudden heat-induced perturbation in marine sediment samples”
+### Pipeline DADA2 appliqué à l’article “Metabolic responses of thermophilic endospores to sudden heat-induced perturbation in marine sediment samples”
+
+## Contexte
+
+L’article étudient des sédiments froids d’un fjord arctique qui
+contiennent des endospores de bactéries thermophiles dormantes. Les
+sédiments sont pasteurisés (80°C, 1h), puis incubés à 50°C pendant 216h,
+avec ou sans ajout d’un mélange d’acides gras volatils (VFA). Les
+auteurs suivent la germination de ces spores et la succession des
+populations, des Clostridia fermentaires apparaissent d’abord, puis des
+Desulfotomaculia sulfato-réductrices.
+
+Le gène de l’ARNr 16S (région V3-V4) a été séquencé en MiSeq. L’étude
+compte 27 librairies : 3 réplicats de sédiment non chauffé (0 h), puis 1
+librairie par traitement (sans ajout ou VFA) à chacun des 12 temps
+d’incubation, de 12 à 216 h.
 
 ## Préparation du DADA2
 
@@ -136,20 +151,22 @@ plotQualityProfile (fnFs[1:2])
 
 ![](article_endospore_files/figure-gfm/unnamed-chunk-2-1.png)<!-- -->
 
-La ligne verte est la qualité moyenne et les lignes orange sont la
+La ligne verte est la qualité moyenne, et les lignes orange sont la
 médiane (trait plein) et les quartiles (pointillés). La ligne rouge est
 la proportion de reads qui atteignent ce cycle. « Reads : 27766 » est le
-nombre de reads utilisés pour le graphique, donc ici tous les reads de
+nombre de reads utilisés pour le graphique, donc ici tous ceux de
 l’échantillon.
 
-La qualité est excellente au début : moyenne autour de Q37-38 jusqu’à
-environ 150 cycles.Les quartiles inférieurs se détachent vers 200-250
-cycles. C’est le signe qu’une partie des reads se dégrade avant la
-moyenne. La ligne rouge est constante (100%), ce qui signifie que tout
-les reads font 300nt ce qui est attendu par Illumina.
+La qualité est excellente au début, avec une moyenne autour de Q37-38
+jusqu’à environ 150 cycles. Les quartiles inférieurs se détachent vers
+200-250 cycles. C’est le signe qu’une partie des reads se dégrade avant
+la moyenne. La ligne rouge est constante (100%), ce qui signifie que
+tout les reads font 300nt comme attendu pour du Illumina.
 
-Couper les forward à 250 est cohérent afin de garder la zone ou la
-qualité est encore correct. \# Profils qualité des reads reverse
+Couper les forward à 250 permet de garder la zone où la qualité est
+encore correcte, et c’est aussi la valeur de l’article.
+
+# Profils qualité des reads reverse
 
 ``` r
 plotQualityProfile(fnRs[1:2])
@@ -159,13 +176,12 @@ plotQualityProfile(fnRs[1:2])
 
 Les reverse sont nettement moins bons mais reste normal en Illumina. La
 moyenne passe sous Q30 dès 160 cycles. Les quartiles inférieurs tombent
-vers Q10 environ dès 220 cycles la ou la troncature va se faire.
+vers Q10 autour de 220 cycles, là ou la troncature va se faire.
 
-La qualité des reverses chute vite, donc on voudrait les couper plus
-tôt. Mais il faut que forward et reverse se chevauchent encore pour être
-fusionnés. C’est pour ça que dans l’article, ils ont coupé a ces
-endroits afin de garder les nucléotides nécessaire pour le
-chevauchement.
+La qualité des reverses chute vite, donc la coupure doit être effectué
+plus tôt. Mais il faut que forward et reverse se chevauchent encore pour
+être fusionnés. La valeur de 220 est celle de l’article, qui conserve
+ainsi les nucléotides nécessaires au recouvrement.
 
 ## 2 - Filtration
 
@@ -298,8 +314,8 @@ head(out)
     ## SRR19449582_1.fastq.gz   404608    216781
     ## SRR19449583_1.fastq.gz    51168     34937
 
-Par exeple le premier échantillon a 68 % conservé . La plupart des
-échantillons tourne entre 40 à 70 % de conservation…..
+Sur les six premiers échantillons, 40 à 68 % des reads sont conservés.
+(par exemple 27 766 –\> 18 763 pour le premier).
 
 ## 3 - Modèle d’erreur
 
@@ -328,15 +344,12 @@ plotErrors(errF, nominalQ=TRUE)
 
 ![](article_endospore_files/figure-gfm/unnamed-chunk-6-1.png)<!-- -->
 
-La ligne noire (modèle appris) décroît globalement quand le score Q
-augmente, de 10⁻¹ vers 10⁻³. Les points observés restent proches de la
-ligne noire.
+La ligne noire décroît globalement quand le score Q augmente, de 10⁻¹
+vers 10⁻³. Les points observés restent proches de la ligne noire.
 
-La courbe est un peu ondulée : elle remonte légèrement à Q35-40 au lieu
+La courbe est un peu ondulée, elle remonte légèrement à Q35-40 au lieu
 de continuer à baisser. Avec peu de données, c’est un signe d’ajustement
-fragile.
-
-Le modèle est acceptable.
+fragile. Néanmoins, le modèle reste acceptable.
 
 ## 4 - Inférence
 
@@ -562,8 +575,9 @@ head(mergers[[1]])
     ## 5       430       2      11     30         0      0      1   TRUE
     ## 6       425       2       4     30         0      0      1   TRUE
 
-nmatch est la longueur du recouvrement. Avec 0 nmismatch et nindels, ce
-qui signifie que les fusions sont propres.
+“nmatch” est la longueur du recouvrement, ici 30-31 nt. Avec 0 mismatch
+et indels, ce qui signifie que les fusions sont propres. Le recouvrement
+est un peu court.
 
 ## 6 - Table de séquences et chimères
 
@@ -574,7 +588,8 @@ dim(seqtab)
 
     ## [1]   44 5665
 
-44 échantillons et 5 665 ASV avant le retrait des chimères.
+La table contient 44 échantillons et 5 665 ASV avant le retrait des
+chimères.
 
 ``` r
 table(nchar(getSequences(seqtab)))
@@ -589,30 +604,28 @@ table(nchar(getSequences(seqtab)))
     ##   36    9   12    2    2    3    3   58    1    3   15   22   12   18
 
 ``` r
-seqtab <- seqtab[, nchar(colnames(seqtab)) %in% 400:440] #filtrer les longueur abérantes. 
-```
-
-``` r
 seqtab.nochim <- removeBimeraDenovo(seqtab, method="consensus", multithread=TRUE, verbose=TRUE)
 ```
 
-    ## Identified 1524 bimeras out of 2488 input sequences.
+    ## Identified 3284 bimeras out of 5665 input sequences.
 
 ``` r
 dim(seqtab.nochim)
 ```
 
-    ## [1]  44 964
+    ## [1]   44 2381
 
-5 665 –\> 964 ASV : 83 % des variants sont retirés.
+Sur 5 665 séquences, 3 284 sont identifiées comme chimères, et il reste
+2 381 ASV pour les 44 échantillons.
 
 ``` r
 sum(seqtab.nochim)/sum(seqtab)
 ```
 
-    ## [1] 0.8967265
+    ## [1] 0.856269
 
-Seulement 10 % des reads sont retirés.
+Cette valeur correspond à la part des reads conservée après le retrait
+des chimères : environ 86 % sont gardés, et donc 14 % retirés.
 
 ## 7 - Suivi des reads
 
@@ -625,18 +638,21 @@ head(track)
 ```
 
     ##              input filtered denoisedF denoisedR merged nonchim
-    ## SRR19449578  27766    18763     17732     17309  11908    7431
-    ## SRR19449579  27501    18468     17265     16422   5814    1875
-    ## SRR19449580 184667    71688     69940     68246  45906   27423
-    ## SRR19449581 218599    98634     96606     94848  61794   32146
-    ## SRR19449582 404608   216781    212591    207408  64544   21325
-    ## SRR19449583  51168    34937     33350     32861  22067    9676
+    ## SRR19449578  27766    18763     17732     17309  11908   10138
+    ## SRR19449579  27501    18468     17265     16422   5814    4830
+    ## SRR19449580 184667    71688     69940     68246  45906   40490
+    ## SRR19449581 218599    98634     96606     94848  61794   53678
+    ## SRR19449582 404608   216781    212591    207408  64544   53212
+    ## SRR19449583  51168    34937     33350     32861  22067   18229
 
-Une fois filtrée, on perd déjà une bonne partie des reads (27766 –\>
-18763). Concernant le débruitage, presque rien n’est perdu. La fusion :
-perd un tiers des reads pour tout les échantillons. du probablement au
-chevauchement entre forward et reverse qui serait trop court. Pour les
-chimères, retire un part moderé.
+- Filtration :perte d’une bonne partie des reads (27766 –\> 18763),
+  probablement dû à la mauvaise qualité de la fin des reverse.
+- Le débruitage, presque rien n’est perdu, donc le modèle d’erreur et
+  l’inférence fonctionnent bien.
+- La fusion : perte d’un tiers des reads pour presque tout les
+  échantillons, du probablement au chevauchement entre forward et
+  reverse qui serait trop court.
+- Les chimères : la perte est modérée.
 
 ## 8 - Taxonomie
 
@@ -647,24 +663,26 @@ rownames(taxa.print) <- NULL
 head(taxa.print)
 ```
 
-    ##      Kingdom    Phylum      Class        Order                                
-    ## [1,] "Bacteria" "Bacillota" "Clostridia" "Peptostreptococcales-Tissierellales"
-    ## [2,] "Bacteria" "Bacillota" "Clostridia" "Peptostreptococcales-Tissierellales"
-    ## [3,] "Bacteria" "Bacillota" "Clostridia" "Peptostreptococcales-Tissierellales"
-    ## [4,] "Bacteria" "Bacillota" "Clostridia" "Peptostreptococcales-Tissierellales"
-    ## [5,] "Bacteria" "Bacillota" "Clostridia" "Peptostreptococcales-Tissierellales"
-    ## [6,] "Bacteria" "Bacillota" "Clostridia" "Peptostreptococcales-Tissierellales"
-    ##      Family                   Genus          
-    ## [1,] "Proteiniboraceae"       "Proteiniborus"
-    ## [2,] "Proteiniboraceae"       "Proteiniborus"
-    ## [3,] "Proteiniboraceae"       "Proteiniborus"
-    ## [4,] "Caminicellaceae"        "Caminicella"  
-    ## [5,] "Proteiniboraceae"       "Proteiniborus"
-    ## [6,] "Caloranaerobacteraceae" NA
+    ##      Kingdom    Phylum            Class           
+    ## [1,] "Bacteria" "Bacillota"       "Clostridia"    
+    ## [2,] "Bacteria" "Bacillota"       "Clostridia"    
+    ## [3,] "Bacteria" "Bacillota"       "Clostridia"    
+    ## [4,] "Bacteria" "Cyanobacteriota" "Cyanobacteriia"
+    ## [5,] "Bacteria" "Cyanobacteriota" "Cyanobacteriia"
+    ## [6,] "Bacteria" "Cyanobacteriota" "Cyanobacteriia"
+    ##      Order                                 Family             Genus          
+    ## [1,] "Peptostreptococcales-Tissierellales" "Proteiniboraceae" "Proteiniborus"
+    ## [2,] "Peptostreptococcales-Tissierellales" "Proteiniboraceae" "Proteiniborus"
+    ## [3,] "Peptostreptococcales-Tissierellales" "Proteiniboraceae" "Proteiniborus"
+    ## [4,] "Chloroplast"                         NA                 NA             
+    ## [5,] "Chloroplast"                         NA                 NA             
+    ## [6,] "Chloroplast"                         NA                 NA
 
-Les 6 premiers ASV (les plus abondants) sont tous des Bacillota, classe
-Clostridia. Ils appartiennent à Proteiniboraceae (genre Proteiniborus, 4
-ASV), Caminicellaceae (Caminicella) et un genre non assigné (NA).
+Les 6 premiers ASV (les plus abondants) se répartissent en deux groupes.
+Trois sont des Bacillota de la classe Clostridia (ordre
+Peptostreptococcales-Tissierellales), appartenant au genre
+Proteiniborus, comme l’ASV 1 de l’article. Les trois autres sont des
+chloroplastes (Cyanobacteriota).
 
 ## 9 - Phyloseq
 
@@ -785,14 +803,15 @@ ps
 ```
 
     ## phyloseq-class experiment-level object
-    ## otu_table()   OTU Table:         [ 708 taxa and 27 samples ]
+    ## otu_table()   OTU Table:         [ 1848 taxa and 27 samples ]
     ## sample_data() Sample Data:       [ 27 samples by 3 sample variables ]
-    ## tax_table()   Taxonomy Table:    [ 708 taxa by 6 taxonomic ranks ]
-    ## refseq()      DNAStringSet:      [ 708 reference sequences ]
+    ## tax_table()   Taxonomy Table:    [ 1848 taxa by 6 taxonomic ranks ]
+    ## refseq()      DNAStringSet:      [ 1848 reference sequences ]
 
-Tableau de contrôle : 3 échantillons Unheated à 0 h, puis 1 Unamended et
-1 VFA à chacun des 12 temps (12-216 h).
+Tableau de contrôle : Il contient 3 échantillons Unheated à 0 h, puis 1
+échantillon Unamended et 1 échantillon VFA à chacun des 12 temps (12-216
+h).
 
-708 ASV, 27 échantillons et 3 variables (Run, Hours, Treatment). Les 27
-échantillons, la taxonomie à 6 rangs et les séquences de référence sont
-cohérents entre eux.
+Il contient 708 ASV, 27 échantillons et 3 variables (Run, Hours,
+Treatment). Les 27 échantillons, la taxonomie à 6 rangs et les séquences
+de référence sont cohérents entre eux.
